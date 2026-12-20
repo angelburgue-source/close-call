@@ -15,5 +15,10 @@ database_name = "close-call"
 # its own table on first use, so no migration step is needed.
 migrations_dir = "migrations"
 
+[vars]
+# "on" mixes labelled sample guesses into the crowd charts while testing.
+# Set to "off" for launch; nothing is stored, so there is nothing to clean up.
+SAMPLE_CROWD = "on"
+
 [observability]
 enabled = true

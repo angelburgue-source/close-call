@@ -166,7 +166,7 @@ import { parseGuess, bar, binIndex } from './scoring.js';
     return `
       <div class="crowd">
         <h3>Everyone’s guesses</h3>
-        <p class="muted">${esc(line)}${r.notSaved ? ' Your guess couldn’t be added to the chart.' : ''}</p>
+        <p class="muted">${esc(line)}${r.sample ? ` Includes ${r.sample} sample guesses while we’re testing.` : ''}${r.notSaved ? ' Your guess couldn’t be added to the chart.' : ''}</p>
         <div class="chart" id="chart"><svg role="img" aria-label="Histogram of everyone’s first guesses with your guess and the answer marked"></svg><div class="tip"></div></div>
         <details class="table"><summary>Show as table</summary><div class="scroll"><table>
           <thead><tr><th>Guess range</th><th>Players</th></tr></thead>

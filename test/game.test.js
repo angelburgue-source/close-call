@@ -79,3 +79,19 @@ test('puzzle numbering and hidden answers', () => {
   const pub = publicQuestions(PUZZLES[0]);
   for (const q of pub) assert.ok(!('answer' in q) && !('fact' in q) && !('tol' in q));
 });
+
+import { sampleGuesses } from '../src/sample.js';
+
+test('sample guesses are stable, in range, and centred near the answer', () => {
+  for (const [d, day] of PUZZLES.entries()) {
+    day.forEach((q, qi) => {
+      const a = sampleGuesses(d + 1, qi, q);
+      assert.deepEqual(a, sampleGuesses(d + 1, qi, q));
+      assert.ok(a.length >= 35 && a.length <= 60);
+      for (const v of a) assert.ok(v >= q.min && v <= q.max && Number.isFinite(v), q.prompt);
+      const scores = a.map((v) => score(q, v)).sort((x, y) => x - y);
+      const median = scores[Math.floor(scores.length / 2)];
+      assert.ok(median >= 40 && median <= 95, `${q.prompt}: median sample score ${median}`);
+    });
+  }
+});

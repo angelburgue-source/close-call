@@ -37,6 +37,7 @@ one deployment on Cloudflare.
 - **Scoring** (`public/scoring.js`). Exact scores 100; otherwise a linear fall to 0 at the question's `tol`:
   - `kind: "linear"` (years, temperatures): `tol` is the distance in units that scores 0.
   - `kind: "log"` (counts, distances): `tol` is the factor that scores 0, so double and half score the same.
+- **Sample crowd while testing.** With `SAMPLE_CROWD = "on"` in `wrangler.toml`, each chart also includes 35–60 generated guesses spread around the answer (`src/sample.js`), and the page says how many. They are never stored. Set it to `"off"` and push to launch with real guesses only.
 - **Crowd chart.** 21 bins centred on the answer and spanning the 0-score range, so every chart reads the same way; outliers fall into the end bins. "Closer than X%" counts players with a lower score.
 
 ## Run locally

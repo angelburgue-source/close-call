@@ -14,6 +14,7 @@
 
 import { isDate, puzzleNumber, puzzleFor, publicQuestions, EPOCH } from './puzzles.js';
 import { score, histogram } from '../public/scoring.js';
+import { sampleGuesses, sampleBeaten } from './sample.js';
 
 const MAX_CROWD = 20000; // guesses read for one chart
 
@@ -57,15 +58,20 @@ async function result(env, n, qi, q, guess, player) {
   const stats = await env.DB.prepare(
     'SELECT COUNT(*) AS total, SUM(player != ?4) AS others, SUM(score < ?3 AND player != ?4) AS beat FROM guesses WHERE day = ?1 AND q = ?2'
   ).bind(n, qi, s, player).first();
-  const { edges, counts } = histogram(q, results.map((r) => r.value));
+  // While testing, mix in labelled sample guesses (see src/sample.js).
+  const sample = env.SAMPLE_CROWD === 'off' ? [] : sampleGuesses(n, qi, q);
+  const { edges, counts } = histogram(q, results.map((r) => r.value).concat(sample));
+  const others = (stats.others || 0) + sample.length;
+  const beaten = (stats.beat || 0) + sampleBeaten(q, sample, s);
   return {
     q: qi,
     guess,
     answer: q.answer,
     score: s,
     fact: q.fact,
-    players: stats.total,
-    beat: guess === null ? null : stats.others ? Math.round((100 * (stats.beat || 0)) / stats.others) : null,
+    players: stats.total + sample.length,
+    sample: sample.length,
+    beat: guess === null ? null : others ? Math.round((100 * beaten) / others) : null,
     edges,
     counts,
   };
