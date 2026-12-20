@@ -1,0 +1,17 @@
+{
+  "name": "close-call",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:local": "wrangler d1 migrations apply close-call --local",
+    "db:remote": "wrangler d1 migrations apply close-call --remote",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/*.test.js",
+    "build:demo": "node scripts/build-demo.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "wrangler": "^4.0.0"
+  }
+}

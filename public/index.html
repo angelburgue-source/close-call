@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Close Call</title>
+<meta name="claude:search" content="Close Call is a daily number-guessing trivia game: five questions a day, each answered with a number such as a year, a distance or a count. You score up to 100 per question by how close you get, then see your guess on a histogram of everyone's guesses and copy a share text of accuracy bars. Similar to estimation quizzes and daily puzzle games like Wordle.">
+<meta name="description" content="Five questions a day, answered with a number. Score by how close you get and see where you sit among everyone's guesses.">
+<meta name="theme-color" content="#ffc61a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Inter:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band top">
+  <div class="wrap head">
+    <h1>Close Call</h1>
+    <p id="meta">Five questions. Get close.</p>
+    <ol id="pips" aria-label="Progress"></ol>
+  </div>
+  <div class="tape" aria-hidden="true"></div>
+</header>
+
+<main class="wrap" id="app" aria-live="polite">
+  <p class="muted">Loading today’s questions…</p>
+</main>
+
+<footer class="wrap foot">
+  <details>
+    <summary>How to play</summary>
+    <p>Every day brings five new questions, the same for everyone. Each answer is a number: a year, a distance, a count. You get one guess per question.</p>
+    <p>An exact answer scores 100. The further off you are, the lower the score, down to 0. For years, distance is counted in years; for counts and distances it is counted in how many times too big or too small, so guessing double is as far off as guessing half.</p>
+    <p>After each guess you see where it sits among everyone else’s. Number words work too: 1.2k, 3m, 2bn.</p>
+  </details>
+  <p class="muted small">Your guesses are saved with a random id kept in this browser. No account, no tracking cookies.</p>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
