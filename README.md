@@ -42,23 +42,29 @@ one deployment on Cloudflare.
 ```sh
 npm install
 npm test
-npm run db:local       # create the local D1 tables
 npm run dev            # http://localhost:8787
 npm run build:claudeai # optional: dist/claude.html
 ```
 
 ## Deploy to Cloudflare
 
-```sh
-npx wrangler login
-npx wrangler d1 create close-call   # paste the database_id into wrangler.toml
-npm run db:remote
-npm run deploy
-```
+Deploys come straight from GitHub (Workers Builds), so no API token is needed:
 
-Then add your domain under the Worker's Settings → Domains & Routes in the
-Cloudflare dashboard. The free plan covers 100,000 API requests and 100,000
-D1 writes a day; each player uses 6 requests and 5 writes a day.
+1. In the Cloudflare dashboard, open **Workers & Pages** and select **Create application**.
+2. Choose **Import a repository** (GitHub), authorize Cloudflare if asked, and pick `close-call`.
+3. Keep the project name `close-call` (it must match `name` in `wrangler.toml`) and the
+   default deploy command `npx wrangler deploy`. Select **Create and deploy**.
+
+Cloudflare creates the D1 database on the first deploy, because `wrangler.toml`
+names no `database_id`, and the Worker creates its table on first use. The game is
+then live at `https://close-call.<your-subdomain>.workers.dev`, and every push to
+`main` redeploys it. To use your own domain later, add it under the Worker's
+**Settings → Domains & Routes**.
+
+From a computer with Wrangler signed in, `npm run deploy` also works.
+
+The free plan covers 100,000 API requests and 100,000 D1 writes a day; each
+player uses 6 requests and up to 5 writes a day.
 
 ## Hosting on claude.ai (current)
 

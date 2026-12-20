@@ -15,6 +15,20 @@ import { score, histogram } from '../public/scoring.js';
 
 const MAX_CROWD = 20000; // guesses read for one chart
 
+// Create the table on first use, so a fresh database needs no setup step.
+// Same statements as migrations/0001_init.sql.
+let ready;
+function ensureSchema(env) {
+  ready ??= env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS guesses (
+      day INTEGER NOT NULL, q INTEGER NOT NULL, player TEXT NOT NULL,
+      value REAL NOT NULL, score INTEGER NOT NULL, created INTEGER NOT NULL,
+      PRIMARY KEY (day, q, player))`),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS guesses_by_player ON guesses (day, player)'),
+  ]).catch((e) => { ready = undefined; throw e; });
+  return ready;
+}
+
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -86,6 +100,7 @@ export default {
     const url = new URL(req.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
+      await ensureSchema(env);
       if (url.pathname === '/api/puzzle' && req.method === 'GET') return await getPuzzle(env, url);
       if (url.pathname === '/api/guess' && req.method === 'POST') return await postGuess(env, req);
       return fail(404, 'Not found.');
