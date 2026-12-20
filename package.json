@@ -8,7 +8,7 @@
     "db:remote": "wrangler d1 migrations apply close-call --remote",
     "deploy": "wrangler deploy",
     "test": "node --test test/*.test.js",
-    "build:demo": "node scripts/build-demo.mjs"
+    "build:claudeai": "node scripts/build-claudeai.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",

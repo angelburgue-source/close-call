@@ -10,8 +10,7 @@ async function call(path, init) {
 
 export const backend = {
   live: true,
-  puzzle: (date, player) =>
-    call(`/api/puzzle?date=${encodeURIComponent(date)}&player=${encodeURIComponent(player)}`),
+  puzzle: (date) => call(`/api/puzzle?date=${encodeURIComponent(date)}`),
   guess: (date, q, guess, player) =>
     call('/api/guess', {
       method: 'POST',

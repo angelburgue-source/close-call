@@ -86,7 +86,6 @@ th:first-child,td:first-child{text-align:left}
 pre.share{background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:12px;font:15px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;margin:14px 0}
 .next{margin-top:16px;color:var(--muted)}
 .next b{color:var(--ink);font-variant-numeric:tabular-nums}
-.demo{background:var(--tape);color:var(--tape-ink);font-size:13px;font-weight:600;padding:2px 8px;border-radius:4px}
 
 .foot{padding-bottom:max(32px,env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);padding-top:16px}
 .foot summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}

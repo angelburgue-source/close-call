@@ -1,13 +1,14 @@
 // Close Call API. Static files in /public are served by Workers Assets;
 // only /api/* reaches this code (run_worker_first in wrangler.toml).
 //
-//   GET  /api/puzzle?date=YYYY-MM-DD[&player=ID]
-//        -> { n, date, questions (no answers), results (this player's, if any) }
+//   GET  /api/puzzle?date=YYYY-MM-DD
+//        -> { n, date, questions (no answers), results: [] }
 //   POST /api/guess { date, q, guess, player }
 //        -> { guess, answer, score, fact, players, beat, edges, counts }
 //
-// A guess is stored once per player and question; resubmitting returns the
-// stored guess, so clearing local storage doesn't buy a second try.
+// Players may retake a puzzle as often as they like. Only each player's
+// first guess per question is stored, so the crowd chart shows first tries;
+// a retake is scored against that crowd but not added to it.
 
 import { isDate, puzzleNumber, puzzleFor, publicQuestions, EPOCH } from './puzzles.js';
 import { score, histogram } from '../public/scoring.js';
@@ -32,22 +33,23 @@ function allowed(date) {
 
 const validPlayer = (p) => typeof p === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(p);
 
-async function result(env, n, qi, q, row) {
+async function result(env, n, qi, q, guess, player) {
+  const s = score(q, guess);
   const { results } = await env.DB.prepare(
     'SELECT value FROM guesses WHERE day = ?1 AND q = ?2 LIMIT ?3'
   ).bind(n, qi, MAX_CROWD).all();
   const stats = await env.DB.prepare(
-    'SELECT COUNT(*) AS players, SUM(score < ?3) AS beat FROM guesses WHERE day = ?1 AND q = ?2'
-  ).bind(n, qi, row.score).first();
+    'SELECT COUNT(*) AS others, SUM(score < ?3) AS beat FROM guesses WHERE day = ?1 AND q = ?2 AND player != ?4'
+  ).bind(n, qi, s, player).first();
   const { edges, counts } = histogram(q, results.map((r) => r.value));
   return {
     q: qi,
-    guess: row.value,
+    guess,
     answer: q.answer,
-    score: row.score,
+    score: s,
     fact: q.fact,
-    players: stats.players,
-    beat: stats.players > 1 ? Math.round((100 * (stats.beat || 0)) / (stats.players - 1)) : null,
+    players: stats.others + 1,
+    beat: stats.others ? Math.round((100 * (stats.beat || 0)) / stats.others) : null,
     edges,
     counts,
   };
@@ -57,16 +59,7 @@ async function getPuzzle(env, url) {
   const date = url.searchParams.get('date');
   if (!allowed(date)) return fail(400, 'That puzzle is not open.');
   const n = puzzleNumber(date);
-  const qs = puzzleFor(n);
-  const player = url.searchParams.get('player');
-  const results = [];
-  if (validPlayer(player)) {
-    const { results: rows } = await env.DB.prepare(
-      'SELECT q, value, score FROM guesses WHERE day = ?1 AND player = ?2 ORDER BY q'
-    ).bind(n, player).all();
-    for (const row of rows) results.push(await result(env, n, row.q, qs[row.q], row));
-  }
-  return json({ n, date, questions: publicQuestions(qs), results });
+  return json({ n, date, questions: publicQuestions(puzzleFor(n)), results: [] });
 }
 
 async function postGuess(env, req) {
@@ -85,11 +78,7 @@ async function postGuess(env, req) {
   await env.DB.prepare(
     'INSERT OR IGNORE INTO guesses (day, q, player, value, score, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)'
   ).bind(n, qi, player, guess, score(q, guess), Date.now()).run();
-
-  const row = await env.DB.prepare(
-    'SELECT value, score FROM guesses WHERE day = ?1 AND q = ?2 AND player = ?3'
-  ).bind(n, qi, player).first();
-  return json(await result(env, n, qi, q, row));
+  return json(await result(env, n, qi, q, guess, player));
 }
 
 export default {

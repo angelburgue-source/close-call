@@ -24,14 +24,14 @@ one deployment on Cloudflare.
 | `src/worker.js` | API: `GET /api/puzzle`, `POST /api/guess`. Everything else is served from `public/` |
 | `src/puzzles.js` | The questions and answers. Stays on the server, never in `public/` |
 | `migrations/` | D1 schema |
-| `demo/local.js`, `scripts/build-demo.mjs` | Builds `dist/demo.html`, one file that plays offline with a simulated crowd. For previews only |
+| `claudeai/backend.js`, `scripts/build-claudeai.mjs` | Builds `dist/claude.html`, one file hosted as a claude.ai page, with guesses kept in that page's shared database (see below) |
 | `test/` | `npm test` |
 
 ## How it works
 
 - **Same puzzle for everyone.** Puzzle #1 is `EPOCH` in `src/puzzles.js`, and each local calendar day adds one. The server only opens dates within a day of UTC today, so nobody can read ahead.
 - **Answers stay hidden.** The page gets prompts and units only. Submitting a guess returns that question's answer, fact and crowd chart.
-- **One try.** Guesses are stored with `INSERT OR IGNORE` keyed by day, question and a random player id from the browser. Sending a second guess returns the first. Clearing storage gets a new id, so this stops casual retries, not determined cheats; that's fine without leaderboards.
+- **Retakes allowed.** Players can replay today's puzzle as often as they like. Only each player's first guess per question is stored (`INSERT OR IGNORE` on day, question and a random browser id), so the crowd chart shows first tries; a retake is scored against that crowd without joining it.
 - **Scoring** (`public/scoring.js`). Exact scores 100; otherwise a linear fall to 0 at the question's `tol`:
   - `kind: "linear"` (years, temperatures): `tol` is the distance in units that scores 0.
   - `kind: "log"` (counts, distances): `tol` is the factor that scores 0, so double and half score the same.
@@ -44,7 +44,7 @@ npm install
 npm test
 npm run db:local       # create the local D1 tables
 npm run dev            # http://localhost:8787
-npm run build:demo     # optional: dist/demo.html
+npm run build:claudeai # optional: dist/claude.html
 ```
 
 ## Deploy to Cloudflare
@@ -60,11 +60,30 @@ Then add your domain under the Worker's Settings → Domains & Routes in the
 Cloudflare dashboard. The free plan covers 100,000 API requests and 100,000
 D1 writes a day; each player uses 6 requests and 5 writes a day.
 
+## Hosting on claude.ai (current)
+
+Until it goes on Cloudflare, Close Call is hosted as a claude.ai page:
+`npm run build:claudeai`, then upload `dist/claude.html` as the page. It
+declares `db` with these rules, plus `user`:
+
+```json
+{ "db": { "rules": [
+  { "path": "plays", "read": "view", "write": "owner" },
+  { "path": "plays/{self}", "write": "interact" } ] },
+  "user": {} }
+```
+
+Each player has one document, `plays/<id>`, holding their first guesses. Limits:
+answers ship inside the page, and only people the owner shares the page with
+can open it. Anyone the page is shared with can see the chart, but only people
+invited as Contributors (or above) can add their guesses to it. Others still
+play and score normally.
+
 ## Writing questions
 
 Add a new day (an array of 5) at the end of `PUZZLES` in `src/puzzles.js`;
 never reorder, or puzzle numbers shift. Until there is one entry per day,
-days cycle through the list, so **only 4 days are written so far**. `npm test`
+days cycle through the list. **20 days are written** (puzzle #20 is 2027-01-08), so add more before then. `npm test`
 checks each entry's shape and that every answer sits inside its allowed range.
 
 Good questions have one stable, checkable answer (not populations or records

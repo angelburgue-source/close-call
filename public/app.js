@@ -75,7 +75,7 @@ import { parseGuess, bar, binIndex } from './scoring.js';
           <p class="echo" id="echo"></p>
           <button id="go" type="submit">Lock it in</button>
         </form>
-        <p class="muted small">One try. The closer you are, the more you score.</p>
+        <p class="muted small">The closer you are, the more you score.</p>
       </section>`;
     const input = $('#guess');
     input.value = S.draft;
@@ -114,14 +114,18 @@ import { parseGuess, bar, binIndex } from './scoring.js';
   }
 
   function crowdBlock(q, r) {
+    if (!r.counts) {
+      return `<div class="crowd"><h3>Everyone’s guesses</h3>
+        <p class="muted">The crowd chart couldn’t load here, but your score counts. Try again later to see how others did.</p></div>`;
+    }
     const players = r.players ?? 0;
     const line = r.beat == null ? 'You’re the first guess today. Check back later to see the crowd.'
       : `Closer than ${r.beat}% of ${players.toLocaleString('en-US')} players.`;
     return `
       <div class="crowd">
-        <h3>Everyone’s guesses ${r.simulated ? '<span class="demo">Simulated crowd</span>' : ''}</h3>
-        <p class="muted">${esc(line)}</p>
-        <div class="chart" id="chart"><svg role="img" aria-label="Histogram of all guesses with your guess and the answer marked"></svg><div class="tip"></div></div>
+        <h3>Everyone’s guesses</h3>
+        <p class="muted">${esc(line)}${r.notSaved ? ' Your guess couldn’t be added to the chart.' : ''}</p>
+        <div class="chart" id="chart"><svg role="img" aria-label="Histogram of everyone’s first guesses with your guess and the answer marked"></svg><div class="tip"></div></div>
         <details class="table"><summary>Show as table</summary><div class="scroll"><table>
           <thead><tr><th>Guess range</th><th>Players</th></tr></thead>
           <tbody>${r.counts.map((c, i) => `<tr><td>${esc(rangeLabel(q, r.edges, i))}</td><td>${c}</td></tr>`).join('')}</tbody>
@@ -160,7 +164,7 @@ import { parseGuess, bar, binIndex } from './scoring.js';
         </div>
       </section>`;
     requestAnimationFrame(() => requestAnimationFrame(() => { app.querySelector('.meter i').style.width = r.score + '%'; }));
-    drawChart($('#chart'), q, r);
+    if (r.counts) drawChart($('#chart'), q, r);
     $('#next')?.addEventListener('click', () => {
       if (last) S.view = 'summary'; else { S.view = 'ask'; S.i = S.results.length; }
       render();
@@ -197,7 +201,9 @@ import { parseGuess, bar, binIndex } from './scoring.js';
         <div class="row">
           <button id="copy">Copy result</button>
           ${backend.live && navigator.share ? '<button id="native" class="alt">Share…</button>' : ''}
+          <button id="again" class="alt">Play again</button>
         </div>
+        <p class="muted small">Retakes are scored, but only your first guesses count in everyone’s charts.</p>
         <p class="next">Next puzzle in <b id="cd"></b></p>
       </section>`;
     app.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => {
@@ -212,6 +218,11 @@ import { parseGuess, bar, binIndex } from './scoring.js';
         b.textContent = 'Selected: copy it now';
       }
       setTimeout(() => { b.textContent = 'Copy result'; }, 2500);
+    });
+    $('#again').addEventListener('click', () => {
+      S.results = []; S.draft = ''; S.view = 'ask'; S.i = 0;
+      store.set(key(), { results: [] });
+      render(); window.scrollTo({ top: 0 });
     });
     $('#native')?.addEventListener('click', () => navigator.share({ text: shareText() }).catch(() => {}));
     countdown();
@@ -299,13 +310,13 @@ import { parseGuess, bar, binIndex } from './scoring.js';
 
   async function start(hot = {}) {
     try {
-      const p = await backend.puzzle(S.date, player);
+      const p = await backend.puzzle(S.date);
       S.n = p.n;
       S.questions = p.questions;
       const saved = store.get(key(), { results: [] }).results || [];
       S.results = [];
       for (let i = 0; i < 5; i++) {
-        const r = p.results.find((x) => x.q === i) || saved[i];
+        const r = saved[i];
         if (r) S.results[i] = r; else break;
       }
       save();
