@@ -23,10 +23,11 @@ import { parseGuess, bar, binIndex } from './scoring.js';
   };
 
   // ---------- state ----------
-  let S = { date: localDate(), n: 0, questions: [], results: [], view: 'ask', i: 0, draft: '' };
+  const LIMIT = 15000; // ms to answer each question
+  let S = { date: localDate(), n: 0, questions: [], results: [], started: {}, view: 'ask', i: 0, draft: '' };
   const key = () => `closecall:v1:${S.date}`;
   const save = () => {
-    store.set(key(), { results: S.results });
+    store.set(key(), { results: S.results, started: S.started });
     if (S.results.length === 5) {
       const h = store.get('closecall:history', {});
       h[S.date] = S.results.reduce((a, r) => a + r.score, 0);
@@ -37,6 +38,7 @@ import { parseGuess, bar, binIndex } from './scoring.js';
 
   // ---------- formatting ----------
   const isYear = (q) => q.unit === 'year';
+  const answered = (r) => r.guess != null;
   const fmt = (v, q) => isYear(q) ? String(Math.round(v)) : Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
   const fmtShort = (v, q) => isYear(q) ? String(Math.round(v)) :
     Number(v).toLocaleString('en-US', { notation: v >= 10000 ? 'compact' : 'standard', maximumSignificantDigits: 3 });
@@ -61,11 +63,18 @@ import { parseGuess, bar, binIndex } from './scoring.js';
   }
 
   // ---------- views ----------
+  let clock;
   function ask() {
     const q = S.questions[S.i];
+    if (!S.started[S.i]) { S.started[S.i] = Date.now(); save(); }
+    const deadline = S.started[S.i] + LIMIT;
     app.innerHTML = `
       <section class="card">
-        <p class="qno">Question ${S.i + 1} of 5</p>
+        <div class="qhead">
+          <p class="qno">Question ${S.i + 1} of 5</p>
+          <p class="secs" id="secs" aria-live="off">15</p>
+        </div>
+        <div class="meter timer" id="timer" role="timer" aria-label="Time left"><i></i></div>
         <h2 class="prompt">${esc(q.prompt)}</h2>
         <form id="f" novalidate>
           <label class="field" for="guess">
@@ -75,10 +84,11 @@ import { parseGuess, bar, binIndex } from './scoring.js';
           <p class="echo" id="echo"></p>
           <button id="go" type="submit">Lock it in</button>
         </form>
-        <p class="muted small">The closer you are, the more you score.</p>
+        <p class="muted small">15 seconds per question. When time runs out, whatever you’ve typed is locked in.</p>
       </section>`;
     const input = $('#guess');
     input.value = S.draft;
+    const valid = (v) => Number.isFinite(v) && v >= q.min && v <= q.max;
     const echo = () => {
       S.draft = input.value;
       const v = parseGuess(input.value);
@@ -87,15 +97,15 @@ import { parseGuess, bar, binIndex } from './scoring.js';
     };
     input.addEventListener('input', echo);
     echo();
-    $('#f').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const v = parseGuess(input.value);
-      const msg = !input.value.trim() ? 'Type a number first.'
-        : !Number.isFinite(v) ? 'That doesn’t look like a number.'
-        : v < q.min || v > q.max ? `Pick something from ${fmt(q.min, q)} to ${fmt(q.max, q)}.` : '';
-      if (msg) { $('#echo').className = 'err'; $('#echo').textContent = msg; input.focus(); return; }
+
+    let busy = false;
+    async function submit(v) {
+      if (busy) return;
+      busy = true;
+      clearInterval(clock);
+      input.disabled = true;
       $('#go').disabled = true;
-      $('#go').textContent = 'Checking…';
+      $('#go').textContent = v == null ? 'Time’s up…' : 'Checking…';
       try {
         const r = await backend.guess(S.date, S.i, v, player);
         S.results[S.i] = r;
@@ -104,13 +114,44 @@ import { parseGuess, bar, binIndex } from './scoring.js';
         S.view = 'reveal';
         render();
       } catch (err) {
+        busy = false;
+        input.disabled = false;
         $('#go').disabled = false;
         $('#go').textContent = 'Lock it in';
         $('#echo').className = 'err';
         $('#echo').textContent = err.message || 'Could not reach the server. Try again.';
       }
+    }
+
+    $('#f').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (Date.now() >= deadline) return timeUp();
+      const v = parseGuess(input.value);
+      const msg = !input.value.trim() ? 'Type a number first.'
+        : !Number.isFinite(v) ? 'That doesn’t look like a number.'
+        : !valid(v) ? `Pick something from ${fmt(q.min, q)} to ${fmt(q.max, q)}.` : '';
+      if (msg) { $('#echo').className = 'err'; $('#echo').textContent = msg; input.focus(); return; }
+      submit(v);
     });
-    if (matchMedia('(pointer:fine)').matches) input.focus();
+
+    // Out of time: lock in a valid typed number, otherwise no answer.
+    function timeUp() {
+      const v = parseGuess(input.value);
+      submit(valid(v) ? v : null);
+    }
+    const bar = $('#timer i'), secs = $('#secs'), box = $('#timer');
+    const tick = () => {
+      const left = Math.max(0, deadline - Date.now());
+      bar.style.width = (100 * left) / LIMIT + '%';
+      secs.textContent = Math.ceil(left / 1000);
+      box.classList.toggle('low', left <= 5000);
+      secs.classList.toggle('low', left <= 5000);
+      if (!left) timeUp();
+    };
+    clearInterval(clock);
+    tick();
+    if (!busy) clock = setInterval(tick, 100);
+    if (matchMedia('(pointer:fine)').matches && !busy) input.focus();
   }
 
   function crowdBlock(q, r) {
@@ -119,7 +160,8 @@ import { parseGuess, bar, binIndex } from './scoring.js';
         <p class="muted">The crowd chart couldn’t load here, but your score counts. Try again later to see how others did.</p></div>`;
     }
     const players = r.players ?? 0;
-    const line = r.beat == null ? 'You’re the first guess today. Check back later to see the crowd.'
+    const line = !answered(r) ? (players ? `${players.toLocaleString('en-US')} ${players === 1 ? 'player has' : 'players have'} guessed so far.` : 'Nobody has guessed yet today.')
+      : r.beat == null ? 'You’re the first guess today. Check back later to see the crowd.'
       : `Closer than ${r.beat}% of ${players.toLocaleString('en-US')} players.`;
     return `
       <div class="crowd">
@@ -152,7 +194,7 @@ import { parseGuess, bar, binIndex } from './scoring.js';
         </div>
         <dl class="nums">
           <div class="ans"><dt>Answer</dt><dd>${esc(fmt(r.answer, q))}</dd></div>
-          <div><dt>You said</dt><dd>${esc(fmt(r.guess, q))}</dd></div>
+          <div><dt>You said</dt><dd>${answered(r) ? esc(fmt(r.guess, q)) : 'Time’s up'}</dd></div>
           <div><dt>Score</dt><dd>${r.score}${r.score === 100 ? ' 🎯' : ''}</dd></div>
         </dl>
         <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${r.score}" aria-label="Score"><i style="width:0"></i></div>
@@ -175,7 +217,7 @@ import { parseGuess, bar, binIndex } from './scoring.js';
   }
 
   function shareText() {
-    const lines = S.results.map((r) => `${bar(r.score)} ${r.score}${r.score === 100 ? ' 🎯' : ''}`);
+    const lines = S.results.map((r) => `${bar(r.score)} ${r.score}${r.score === 100 ? ' 🎯' : answered(r) ? '' : ' ⏰'}`);
     const site = backend.live && /^https?:/.test(location.protocol) ? '\n' + location.host : '';
     return `Close Call #${S.n} · ${total()}/500\n${lines.join('\n')}${site}`;
   }
@@ -192,7 +234,7 @@ import { parseGuess, bar, binIndex } from './scoring.js';
           return `<li>
             <span class="q">${esc(q.prompt)}</span>
             <span class="s">${r.score}</span>
-            <span class="d">You ${esc(fmtShort(r.guess, q))} · answer ${esc(fmtShort(r.answer, q))}</span>
+            <span class="d">${answered(r) ? `You ${esc(fmtShort(r.guess, q))}` : 'Out of time'} · answer ${esc(fmtShort(r.answer, q))}</span>
             <span class="meter"><i style="width:${r.score}%"></i></span>
             <button class="alt" data-i="${i}">See the crowd</button>
           </li>`;
@@ -220,8 +262,8 @@ import { parseGuess, bar, binIndex } from './scoring.js';
       setTimeout(() => { b.textContent = 'Copy result'; }, 2500);
     });
     $('#again').addEventListener('click', () => {
-      S.results = []; S.draft = ''; S.view = 'ask'; S.i = 0;
-      store.set(key(), { results: [] });
+      S.results = []; S.started = {}; S.draft = ''; S.view = 'ask'; S.i = 0;
+      save();
       render(); window.scrollTo({ top: 0 });
     });
     $('#native')?.addEventListener('click', () => navigator.share({ text: shareText() }).catch(() => {}));
@@ -261,7 +303,7 @@ import { parseGuess, bar, binIndex } from './scoring.js';
       const W = svg.clientWidth || 300, H = 170, top = 34, base = H - 26;
       const max = Math.max(1, ...r.counts);
       const bw = W / n, gap = Math.min(2, bw * 0.2);
-      const mine = binIndex(r.edges, r.guess);
+      const mine = answered(r) ? binIndex(r.edges, r.guess) : -1;
       let out = `<line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="var(--line)"/>`;
       r.counts.forEach((c, i) => {
         const h = c ? Math.max(3, ((base - top) * c) / max) : 0;
@@ -269,7 +311,7 @@ import { parseGuess, bar, binIndex } from './scoring.js';
         const rad = Math.min(4, w / 2, h);
         if (h) out += `<path d="M${x},${base}V${y + rad}Q${x},${y} ${x + rad},${y}H${x + w - rad}Q${x + w},${y} ${x + w},${y + rad}V${base}Z" fill="${i === mine ? 'var(--mine)' : 'var(--bar)'}" opacity="${i === mine ? 0.85 : 1}"/>`;
       });
-      const ax = pos(r.answer) * W, gx = pos(r.guess) * W;
+      const ax = pos(r.answer) * W, gx = answered(r) ? pos(r.guess) * W : -1e9;
       // Labels sit above their lines; when the two lines are close, each
       // label leans away from the other so they never overlap.
       const near = Math.abs(ax - gx) < 90;
@@ -280,7 +322,7 @@ import { parseGuess, bar, binIndex } from './scoring.js';
           `<text class="lab" x="${tx}" y="24" style="fill:${color}" text-anchor="${anchor}">${esc(label)}</text>`;
       };
       const edge = (x, a) => (x < 50 ? 'start' : x > W - 50 ? 'end' : a);
-      out += mark(gx, 'var(--mine)', 'You', edge(gx, near ? (right ? 'start' : 'end') : 'middle'));
+      if (answered(r)) out += mark(gx, 'var(--mine)', 'You', edge(gx, near ? (right ? 'start' : 'end') : 'middle'));
       out += mark(ax, 'var(--red)', `Answer ${fmtShort(r.answer, q)}`, edge(ax, near ? (right ? 'end' : 'start') : 'middle'));
       out += `<text x="0" y="${H - 6}">${esc(rangeLabel(q, r.edges, 0))}</text>`;
       out += `<text x="${W}" y="${H - 6}" text-anchor="end">${esc(rangeLabel(q, r.edges, n - 1))}</text>`;
@@ -301,6 +343,7 @@ import { parseGuess, bar, binIndex } from './scoring.js';
 
   // ---------- boot ----------
   function render() {
+    clearInterval(clock);
     header();
     if (S.view === 'summary') summary();
     else if (S.view === 'reveal') reveal(S.i, false);
@@ -313,7 +356,9 @@ import { parseGuess, bar, binIndex } from './scoring.js';
       const p = await backend.puzzle(S.date);
       S.n = p.n;
       S.questions = p.questions;
-      const saved = store.get(key(), { results: [] }).results || [];
+      const stored = store.get(key(), {});
+      const saved = stored.results || [];
+      S.started = stored.started || {};
       S.results = [];
       for (let i = 0; i < 5; i++) {
         const r = saved[i];

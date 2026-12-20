@@ -60,6 +60,12 @@ button:disabled{opacity:.5;cursor:default}
 .nums .ans dd{color:var(--red)}
 .meter{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
 .meter i{display:block;height:100%;background:var(--tape);border-radius:6px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.qhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.secs{margin:0;font:800 22px/1 Archivo,Inter,sans-serif;font-variant-numeric:tabular-nums;min-width:2ch;text-align:right}
+.secs.low{color:var(--red)}
+.timer{height:8px;margin:0 0 18px}
+.timer i{background:var(--ink);transition:none}
+.timer.low i{background:var(--red)}
 .fact{margin:0;padding:12px 14px;border-left:4px solid var(--tape);background:var(--bg);border-radius:0 8px 8px 0}
 .crowd h3{font-size:16px;margin:0 0 4px}
 .crowd p{margin:0 0 8px}

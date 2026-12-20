@@ -36,7 +36,7 @@ export const backend = {
   async guess(date, qi, guess) {
     const n = puzzleNumber(date);
     const q = puzzleFor(n)[qi];
-    if (!(guess >= q.min && guess <= q.max)) throw new Error(`Enter a number from ${q.min} to ${q.max}.`);
+    if (guess !== null && !(guess >= q.min && guess <= q.max)) throw new Error(`Enter a number from ${q.min} to ${q.max}.`);
     const s = score(q, guess);
     const base = { q: qi, guess, answer: q.answer, score: s, fact: q.fact, players: null, beat: null, edges: null, counts: null };
     const c = await connect();
@@ -48,7 +48,9 @@ export const backend = {
       if (!snap) return base;
       const g = { ...((snap.exists && snap.data().g) || {}) };
       let first = g[k];
-      if (!Number.isFinite(first)) {
+      if (guess === null) {
+        // Out of time: nothing to add to the chart.
+      } else if (!Number.isFinite(first)) {
         first = guess;
         // An empty answer from the cache may not mean nothing is stored.
         if (snap.exists || !snap.metadata?.fromCache) {
@@ -63,7 +65,8 @@ export const backend = {
         .filter((d) => d && d.u !== c.me)
         .map((d) => Number(d.g?.[k]))
         .filter(Number.isFinite);
-      const firsts = base.notSaved ? others.concat(guess) : others.concat(first);
+      const own = base.notSaved ? guess : first;
+      const firsts = Number.isFinite(own) ? others.concat(own) : others;
       const { edges, counts } = histogram(q, firsts);
       const beat = others.length ? Math.round((100 * others.filter((v) => score(q, v) < s).length) / others.length) : null;
       return { ...base, players: firsts.length, beat, edges, counts };

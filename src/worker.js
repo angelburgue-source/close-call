@@ -5,6 +5,8 @@
 //        -> { n, date, questions (no answers), results: [] }
 //   POST /api/guess { date, q, guess, player }
 //        -> { guess, answer, score, fact, players, beat, edges, counts }
+//        guess: null means the 15-second clock ran out: it scores 0, reveals
+//        the answer and the crowd, and is not stored.
 //
 // Players may retake a puzzle as often as they like. Only each player's
 // first guess per question is stored, so the crowd chart shows first tries;
@@ -53,7 +55,7 @@ async function result(env, n, qi, q, guess, player) {
     'SELECT value FROM guesses WHERE day = ?1 AND q = ?2 LIMIT ?3'
   ).bind(n, qi, MAX_CROWD).all();
   const stats = await env.DB.prepare(
-    'SELECT COUNT(*) AS others, SUM(score < ?3) AS beat FROM guesses WHERE day = ?1 AND q = ?2 AND player != ?4'
+    'SELECT COUNT(*) AS total, SUM(player != ?4) AS others, SUM(score < ?3 AND player != ?4) AS beat FROM guesses WHERE day = ?1 AND q = ?2'
   ).bind(n, qi, s, player).first();
   const { edges, counts } = histogram(q, results.map((r) => r.value));
   return {
@@ -62,8 +64,8 @@ async function result(env, n, qi, q, guess, player) {
     answer: q.answer,
     score: s,
     fact: q.fact,
-    players: stats.others + 1,
-    beat: stats.others ? Math.round((100 * (stats.beat || 0)) / stats.others) : null,
+    players: stats.total,
+    beat: guess === null ? null : stats.others ? Math.round((100 * (stats.beat || 0)) / stats.others) : null,
     edges,
     counts,
   };
@@ -86,6 +88,7 @@ async function postGuess(env, req) {
   const qs = puzzleFor(n);
   if (!Number.isInteger(qi) || qi < 0 || qi >= qs.length) return fail(400, 'Bad question.');
   const q = qs[qi];
+  if (guess === null) return json(await result(env, n, qi, q, null, player));
   if (typeof guess !== 'number' || !Number.isFinite(guess) || guess < q.min || guess > q.max)
     return fail(400, `Enter a number from ${q.min} to ${q.max}.`);
 
