@@ -16,6 +16,8 @@ Close Call #1 · 462/500
 A mobile-first static page plus a small Cloudflare Worker and D1 database,
 one deployment on Cloudflare.
 
+**Live:** https://close-call.angelburgue.workers.dev
+
 ## Layout
 
 | Path | What it is |
