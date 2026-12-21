@@ -1,4 +1,12 @@
-// Shared by the Worker, the demo backend and the tests.
+// Shared by the Worker, the page and the tests.
+
+// Puzzle #1's date. Each calendar day after it is the next puzzle.
+export const EPOCH = '2026-12-20';
+
+export function dateForDay(n) {
+  const d = new Date(Date.parse(EPOCH + 'T00:00:00Z') + (n - 1) * 86400000);
+  return d.toISOString().slice(0, 10);
+}
 // A question is scored 0-100. 100 only for an exact answer; otherwise
 // the score falls off linearly to 0 at the question's tolerance:
 //   kind "linear": tol is the absolute distance that scores 0 (years, temperatures)

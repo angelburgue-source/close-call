@@ -5,7 +5,8 @@
 // Fields: prompt, unit (shown beside the input), kind ("linear" | "log"),
 // tol (see scoring.js), answer, min/max (allowed input), fact (shown after).
 
-export const EPOCH = '2026-12-20';
+import { EPOCH } from '../public/scoring.js';
+export { EPOCH };
 
 export const PUZZLES = [
   [

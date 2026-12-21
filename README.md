@@ -38,6 +38,7 @@ one deployment on Cloudflare.
   - `kind: "linear"` (years, temperatures): `tol` is the distance in units that scores 0.
   - `kind: "log"` (counts, distances): `tol` is the factor that scores 0, so double and half score the same.
 - **Sample crowd while testing.** With `SAMPLE_CROWD = "on"` in `wrangler.toml`, each chart also includes 35–60 generated guesses spread around the answer (`src/sample.js`), and the page says how many. They are never stored. Set it to `"off"` and push to launch with real guesses only.
+- **Test any day.** With `TEST_DAYS = "on"` in `wrangler.toml`, `/?day=N` plays puzzle #N now (scores are kept per puzzle, and test days don't count toward the streak). Set it to `"off"` before launch, or players could read ahead.
 - **Crowd chart.** 21 bins centred on the answer and spanning the 0-score range, so every chart reads the same way; outliers fall into the end bins. "Closer than X%" counts players with a lower score.
 
 ## Run locally

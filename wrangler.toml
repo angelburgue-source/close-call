@@ -19,6 +19,9 @@ migrations_dir = "migrations"
 # "on" mixes labelled sample guesses into the crowd charts while testing.
 # Set to "off" for launch; nothing is stored, so there is nothing to clean up.
 SAMPLE_CROWD = "on"
+# "on" opens every day's puzzle, so testers can play any day with ?day=N.
+# Set to "off" for launch, or players could read ahead.
+TEST_DAYS = "on"
 
 [observability]
 enabled = true

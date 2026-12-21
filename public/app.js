@@ -1,5 +1,5 @@
 import { backend } from './api.js';
-import { parseGuess, bar, binIndex } from './scoring.js';
+import { parseGuess, bar, binIndex, dateForDay } from './scoring.js';
 
 {
   const $ = (s) => document.querySelector(s);
@@ -24,11 +24,13 @@ import { parseGuess, bar, binIndex } from './scoring.js';
 
   // ---------- state ----------
   const LIMIT = 15000; // ms to answer each question
-  let S = { date: localDate(), n: 0, questions: [], results: [], started: {}, view: 'ask', i: 0, draft: '' };
+  // Testing: ?day=N plays puzzle #N today instead of today's puzzle.
+  const testDay = Number(new URLSearchParams(location.search).get('day')) || 0;
+  let S = { date: testDay > 0 ? dateForDay(testDay) : localDate(), n: 0, questions: [], results: [], started: {}, view: 'ask', i: 0, draft: '' };
   const key = () => `closecall:v1:${S.date}`;
   const save = () => {
     store.set(key(), { results: S.results, started: S.started });
-    if (S.results.length === 5) {
+    if (S.results.length === 5 && !testDay) {
       const h = store.get('closecall:history', {});
       h[S.date] = S.results.reduce((a, r) => a + r.score, 0);
       store.set('closecall:history', h);
@@ -281,7 +283,7 @@ import { parseGuess, bar, binIndex } from './scoring.js';
       const s = Math.max(0, Math.floor((mid - now) / 1000));
       const p = (x) => String(x).padStart(2, '0');
       el.textContent = `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
-      if (localDate() !== S.date) location.reload();
+      if (!testDay && localDate() !== S.date) location.reload();
     };
     tick();
     cdTimer = setInterval(tick, 1000);

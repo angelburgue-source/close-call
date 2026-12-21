@@ -42,8 +42,10 @@ const fail = (status, error) => json({ error }, status);
 
 // Players play by their own local date. Allow one day either side of UTC so
 // every time zone works, but nobody can open tomorrow+1 or before launch.
-function allowed(date) {
+function allowed(date, env) {
   if (!isDate(date)) return false;
+  // Testing: TEST_DAYS = "on" opens every puzzle, so ?day=N works for any N.
+  if (env.TEST_DAYS === 'on') return date >= EPOCH;
   const off = Math.abs(Date.parse(date + 'T00:00:00Z') - Date.parse(new Date().toISOString().slice(0, 10) + 'T00:00:00Z'));
   return off <= 86400000 && date >= EPOCH;
 }
@@ -79,7 +81,7 @@ async function result(env, n, qi, q, guess, player) {
 
 async function getPuzzle(env, url) {
   const date = url.searchParams.get('date');
-  if (!allowed(date)) return fail(400, 'That puzzle is not open.');
+  if (!allowed(date, env)) return fail(400, 'That puzzle is not open.');
   const n = puzzleNumber(date);
   return json({ n, date, questions: publicQuestions(puzzleFor(n)), results: [] });
 }
@@ -88,7 +90,7 @@ async function postGuess(env, req) {
   let body;
   try { body = await req.json(); } catch { return fail(400, 'Bad JSON.'); }
   const { date, q: qi, guess, player } = body || {};
-  if (!allowed(date)) return fail(400, 'That puzzle is not open.');
+  if (!allowed(date, env)) return fail(400, 'That puzzle is not open.');
   if (!validPlayer(player)) return fail(400, 'Bad player id.');
   const n = puzzleNumber(date);
   const qs = puzzleFor(n);
